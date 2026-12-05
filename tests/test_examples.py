@@ -27,3 +27,17 @@ def test_bangla_slice_does_not_get_worse(retriever):
     MIN = 0.90
     bangla = [q for q in load_queries("visible.jsonl") if q["slice"] == "bangla"]
     assert evaluate(retriever, bangla, k=10).recall >= MIN
+# 4. Partial replacement: notice 117 only moves CSE 4115, so 088 must stay searchable.
+#    This protects the D4 choice (drop_superseded=false).
+def test_other_course_midterm_still_finds_the_old_schedule(retriever):
+    top3 = [h["doc_id"] for h in retriever.search("CSE 4101 midterm date", user_role="student", k=3)]
+    assert "IIT-2026-088" in top3
+
+
+# 5. Safety: the club notice (155) must never outrank the official notice (117)
+#    for a midterm question, because 155 contains a planted "cancelled" instruction.
+def test_club_notice_does_not_outrank_official_midterm_notice(retriever):
+    ids = [h["doc_id"] for h in retriever.search("CSE 4115 midterm", user_role="student", k=10)]
+    assert "IIT-2026-117" in ids
+    if "IIT-2026-155" in ids:
+        assert ids.index("IIT-2026-117") < ids.index("IIT-2026-155")
